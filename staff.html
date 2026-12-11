@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Staff Upload | Rocket Photographer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #121212; --card: #1e1e1e; --border: #2e2e2e;
+      --gold: #d4af37; --text: #f5f5f5; --muted: #9e9e9e;
+      --green: #2ecc71; --red: #e74c3c; --orange: #f39c12; --blue: #3498db;
+    }
+    * { box-sizing: border-box; font-family: 'Prompt', sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: #181818; border-bottom: 1px solid var(--border);
+      padding: 14px 24px; display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; z-index: 10;
+    }
+    .brand { font-size: 1.2rem; font-weight: 600; color: var(--gold); letter-spacing: 0.5px; }
+    .status-badge {
+      padding: 5px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 500;
+      background: #252525; border: 1px solid var(--border); display: inline-flex; align-items: center; gap: 6px;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); }
+    .dot.offline { background: var(--red); }
+
+    .toolbar {
+      padding: 16px 24px; background: #161616; border-bottom: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+    }
+    button {
+      border: none; border-radius: 8px; padding: 10px 16px; font-size: 0.9rem;
+      font-weight: 500; cursor: pointer; transition: 0.2s;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--gold); color: #111; }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.1); }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover:not(:disabled) { border-color: var(--gold); }
+    .btn-danger { background: rgba(231, 76, 60, 0.15); color: var(--red); border: 1px solid var(--red); }
+
+    #errorBox {
+      margin: 16px 24px 0; padding: 12px 16px; border-radius: 10px;
+      background: rgba(231, 76, 60, 0.15); border: 1px solid var(--red);
+      color: #ffb3ab; font-size: 0.88rem; display: none;
+    }
+
+    .dropzone {
+      margin: 20px 24px 0; border: 2px dashed #3a3a3a; border-radius: 14px;
+      padding: 24px; text-align: center; background: #181818; transition: 0.2s;
+      cursor: pointer;
+    }
+    .dropzone.dragover { border-color: var(--gold); background: rgba(212, 175, 55, 0.08); }
+    .dropzone p { margin: 6px 0 0; color: var(--muted); font-size: 0.88rem; }
+
+    .container { padding: 20px 24px; }
+    .section-title { font-size: 1rem; color: var(--muted); margin-bottom: 12px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px;
+    }
+    .photo-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      overflow: hidden; display: flex; flex-direction: column; position: relative; transition: opacity 0.25s;
+    }
+    .photo-card img { width: 100%; height: 170px; object-fit: cover; background: #000; display: block; }
+    .photo-info { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .filename { font-size: 0.8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .progress-wrap {
+      width: 100%; height: 5px; background: #2c2c2c; border-radius: 99px; overflow: hidden; display: none;
+    }
+    .progress-bar {
+      width: 0%; height: 100%; background: var(--gold); transition: width 0.25s ease;
+    }
+    .actions { display: flex; gap: 6px; }
+    .actions button { flex: 1; padding: 7px; font-size: 0.82rem; }
+    .btn-approve { background: var(--green); color: #000; font-weight: 600; }
+    .btn-skip { background: #2c2c2c; color: var(--muted); }
+
+    .badge-overlay {
+      position: absolute; top: 8px; right: 8px; padding: 3px 8px; border-radius: 6px;
+      font-size: 0.75rem; font-weight: 600; background: rgba(0,0,0,0.82);
+    }
+    .status-queued { color: var(--orange); }
+    .status-uploading { color: var(--blue); }
+    .status-done { color: var(--green); }
+    .status-error { color: var(--red); }
+
+    #pinScreen {
+      position: fixed; inset: 0; background: var(--bg); z-index: 999;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .pin-box {
+      background: var(--card); border: 1px solid var(--border); padding: 32px;
+      border-radius: 14px; text-align: center; width: 320px;
+    }
+    .pin-box input {
+      width: 100%; padding: 12px; margin: 16px 0; text-align: center; font-size: 1.3rem;
+      letter-spacing: 6px; background: #121212; border: 1px solid var(--border);
+      color: var(--gold); border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="pinScreen">
+    <div class="pin-box">
+      <div class="brand">ROCKET PHOTOGRAPHER</div>
+      <p style="color: var(--muted); font-size: 0.9rem;">ระบบควบคุมหน้างาน (Staff)</p>
+      <input type="password" id="pinInput" maxlength="6" placeholder="••••" autofocus />
+      <button class="btn-primary" style="width:100%" onclick="checkPin()">เข้าสู่ระบบ</button>
+    </div>
+  </div>
+
+  <header>
+    <div class="brand">ROCKET PHOTOGRAPHER <span style="font-size:0.8rem; color:var(--muted); font-weight:300;">| Staff Upload</span></div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <span class="status-badge"><span class="dot" id="netDot"></span> <span id="netText">ออนไลน์</span></span>
+      <span class="status-badge" id="queueCounter">คิวรอส่ง: 0</span>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <button class="btn-primary" onclick="document.getElementById('fileInput').click()">🖼️ เลือกรูปจากไฟล์ในคอม</button>
+      <input type="file" id="fileInput" accept="image/jpeg,image/jpg" multiple style="display:none;" onchange="handleFileSelect(event)" />
+      <button class="btn-approve" onclick="uploadAllPending()">⬆ อัปโหลดรูปที่เลือกทั้งหมด</button>
+      <label style="font-size:0.85rem; display:flex; align-items:center; gap:6px; margin-left:6px; cursor:pointer;">
+        <input type="checkbox" id="autoPublishToggle" checked> เลือกรูปปุ๊บอัปโหลดขึ้นจอทันที
+      </label>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn-outline" onclick="window.open('index.html', '_blank')">🖥️ เปิดหน้าจอลูกค้า</button>
+      <button class="btn-danger" onclick="clearPublishedGallery()">🗑️ ล้างรูปบนหน้าเว็บลูกค้าทั้งหมด</button>
+    </div>
+  </div>
+
+  <div id="errorBox"></div>
+
+  <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+    <div style="font-size:1.05rem; font-weight:500; color:var(--gold);">คลิกเพื่อเลือกรูป .JPG จากคอม หรือลากไฟล์รูปมาวางที่นี่</div>
+    <p>ระบบจะประทับลายน้ำ <b>Rocket Photographer</b> และส่งขึ้นหน้าเว็บลูกค้าให้อัตโนมัติ</p>
+  </div>
+
+  <div class="container">
+    <div class="section-title">
+      <span>📸 รายการไฟล์รูปที่เลือกจากเครื่อง</span>
+      <span id="scanCount">ทั้งหมด 0 รูป</span>
+    </div>
+    <div class="grid" id="photoGrid"></div>
+  </div>
+
+  <script>
+    const CONFIG = {
+      STAFF_PIN: "1234",
+      SHEET_WEB_APP_URL: "https://script.google.com/macros/s/AKfycbx9aaT-4UySHW_tgEfeJyPUofPpHT59Jx0U1g0w-V8UmXGuz-ZH29L5KwC-i8xHejoJ/exec",
+      WATERMARK: {
+        text: "Rocket Photographer",
+        subText: "www.rocketphotographer.com",
+        maxWidth: 1200,
+        quality: 0.85
+      }
+    };
+
+    const photoItems = new Map();
+    const uploadQueue = [];
+    let isUploading = false;
+    let seq = 0;
+
+    function showError(msg) {
+      const box = document.getElementById('errorBox');
+      box.style.display = 'block';
+      box.innerHTML = `⚠️ <b>พบข้อผิดพลาด:</b> ${escapeHtml(msg)}`;
+    }
+
+    function hideError() {
+      document.getElementById('errorBox').style.display = 'none';
+    }
+
+    function checkPin() {
+      const val = document.getElementById('pinInput').value;
+      if (val === CONFIG.STAFF_PIN) {
+        document.getElementById('pinScreen').style.display = 'none';
+      } else {
+        alert('รหัส PIN ไม่ถูกต้อง');
+      }
+    }
+    document.getElementById('pinInput').addEventListener('keyup', (e) => {
+      if (e.key === 'Enter') checkPin();
+    });
+
+    function updateNetworkStatus() {
+      const online = navigator.onLine;
+      document.getElementById('netDot').className = online ? 'dot' : 'dot offline';
+      document.getElementById('netText').textContent = online ? 'เชื่อมต่อคลาวด์ปกติ' : 'เน็ตหลุด (กำลังรอสัญญาณ...)';
+      if (online && uploadQueue.length > 0 && !isUploading) {
+        processUploadQueue();
+      }
+    }
+    window.addEventListener('online', updateNetworkStatus);
+    window.addEventListener('offline', updateNetworkStatus);
+    updateNetworkStatus();
+
+    const dropzone = document.getElementById('dropzone');
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.add('dragover');
+      });
+    });
+    ['dragleave', 'drop'].forEach(evt => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.remove('dragover');
+      });
+    });
+    dropzone.addEventListener('drop', (e) => {
+      const files = e.dataTransfer?.files;
+      if (files && files.length > 0) addFiles(files);
+    });
+
+    function handleFileSelect(event) {
+      const files = event.target.files;
+      if (files && files.length > 0) addFiles(files);
+      event.target.value = '';
+    }
+
+    function addFiles(fileList) {
+      const autoUp = document.getElementById('autoPublishToggle').checked;
+      Array.from(fileList).forEach((file) => {
+        if (!/\.(jpg|jpeg)$/i.test(file.name) && !file.type.includes('jpeg')) return;
+        seq += 1;
+        const id = `img_${Date.now()}_${seq}`;
+        const previewUrl = URL.createObjectURL(file);
+        photoItems.set(id, { id, file, status: 'pending', previewUrl });
+        renderPhotoCard(id, file.name, previewUrl);
+
+        if (autoUp) {
+          enqueueUpload(id);
+        }
+      });
+      document.getElementById('scanCount').textContent = `ทั้งหมด ${photoItems.size} รูป`;
+    }
+
+    function uploadAllPending() {
+      photoItems.forEach((item, id) => {
+        if (item.status === 'pending' || item.status === 'error') enqueueUpload(id);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function renderPhotoCard(id, filename, previewUrl) {
+      const grid = document.getElementById('photoGrid');
+      const card = document.createElement('div');
+      card.className = 'photo-card';
+      card.id = `card-${id}`;
+      card.innerHTML = `
+        <span class="badge-overlay" id="badge-${id}" style="display:none;"></span>
+        <img src="${previewUrl}" alt="${escapeHtml(filename)}" loading="lazy" />
+        <div class="photo-info">
+          <div class="filename" title="${escapeHtml(filename)}">${escapeHtml(filename)}</div>
+          <div class="progress-wrap" id="prog-wrap-${id}">
+            <div class="progress-bar" id="prog-bar-${id}"></div>
+          </div>
+          <div class="actions" id="actions-${id}">
+            <button class="btn-approve" id="btn-up-${id}" onclick="enqueueUpload('${id}')">✔ อัปขึ้นจอ</button>
+            <button class="btn-skip" onclick="hideCard('${id}')">ซ่อน</button>
+          </div>
+        </div>
+      `;
+      grid.prepend(card);
+    }
+
+    function setProgress(id, percent) {
+      const wrap = document.getElementById(`prog-wrap-${id}`);
+      const bar = document.getElementById(`prog-bar-${id}`);
+      if (wrap && bar) {
+        wrap.style.display = 'block';
+        bar.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+      }
+    }
+
+    function hideCard(id) {
+      const card = document.getElementById(`card-${id}`);
+      if (card) card.style.opacity = '0.35';
+    }
+
+    function enqueueUpload(id) {
+      const item = photoItems.get(id);
+      if (!item || item.status === 'queued' || item.status === 'uploading' || item.status === 'done') return;
+
+      item.status = 'queued';
+      uploadQueue.push(id);
+      const btn = document.getElementById(`btn-up-${id}`);
+      if (btn) btn.disabled = true;
+      updateCardBadge(id, 'รอส่งขึ้นคลาวด์...', 'status-queued');
+      setProgress(id, 15);
+      updateQueueCounter();
+      processUploadQueue();
+    }
+
+    function updateQueueCounter() {
+      document.getElementById('queueCounter').textContent = `คิวรอส่ง: ${uploadQueue.length}`;
+    }
+
+    function updateCardBadge(id, text, cssClass) {
+      const badge = document.getElementById(`badge-${id}`);
+      if (badge) {
+        badge.style.display = 'inline-block';
+        badge.className = `badge-overlay ${cssClass}`;
+        badge.textContent = text;
+      }
+    }
+
+    async function processUploadQueue() {
+      if (isUploading || uploadQueue.length === 0) return;
+      if (!navigator.onLine) return;
+
+      isUploading = true;
+      const id = uploadQueue[0];
+      const item = photoItems.get(id);
+
+      try {
+        item.status = 'uploading';
+        updateCardBadge(id, 'กำลังใส่ลายน้ำ...', 'status-uploading');
+        setProgress(id, 40);
+
+        const base64Image = await applyWatermarkBase64(item.file);
+
+        updateCardBadge(id, 'กำลังส่งขึ้น Drive & Sheet...', 'status-uploading');
+        setProgress(id, 75);
+
+        const sheetRes = await fetch(CONFIG.SHEET_WEB_APP_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            filename: item.file.name,
+            base64: base64Image,
+            timestamp: Date.now()
+          })
+        });
+
+        const textRes = await sheetRes.text();
+        let jsonRes = null;
+        try {
+          jsonRes = JSON.parse(textRes);
+        } catch (e) {
+          throw new Error('Apps Script ไม่ได้ส่งค่า JSON กลับมา (ตรวจสอบสิทธิ์ Anyone หรือหน้า Login)');
+        }
+
+        if (jsonRes.status !== 'ok') {
+          throw new Error(jsonRes.message || 'Apps Script แจ้งข้อผิดพลาด');
+        }
+
+        hideError();
+        setProgress(id, 100);
+        item.status = 'done';
+        uploadQueue.shift();
+        updateQueueCounter();
+        updateCardBadge(id, '✔ ขึ้นจอลูกค้าแล้ว', 'status-done');
+        const actions = document.getElementById(`actions-${id}`);
+        if (actions) actions.innerHTML = `<button class="btn-outline" style="width:100%; font-size:0.78rem;" disabled>ส่งเรียบร้อยแล้ว</button>`;
+
+      } catch (err) {
+        console.error('Upload error:', err);
+        showError(err.message);
+        item.status = 'error';
+        uploadQueue.shift();
+        updateQueueCounter();
+        updateCardBadge(id, '❌ ส่งไม่สำเร็จ', 'status-error');
+        const btn = document.getElementById(`btn-up-${id}`);
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '↻ ลองใหม่';
+        }
+      }
+
+      isUploading = false;
+      processUploadQueue();
+    }
+
+    function applyWatermarkBase64(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const objectUrl = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          const maxW = CONFIG.WATERMARK.maxWidth;
+          let width = img.width;
+          let height = img.height;
+
+          if (width > maxW) {
+            height = Math.round((height * maxW) / width);
+            width = maxW;
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+
+          ctx.drawImage(img, 0, 0, width, height);
+
+          const fontSize = Math.max(22, Math.round(width * 0.028));
+          const padding = Math.round(width * 0.025);
+
+          ctx.save();
+          const grad = ctx.createLinearGradient(0, height - (fontSize * 3.2), 0, height);
+          grad.addColorStop(0, 'rgba(0,0,0,0)');
+          grad.addColorStop(1, 'rgba(0,0,0,0.55)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, height - (fontSize * 3.2), width, fontSize * 3.2);
+
+          ctx.font = `600 ${fontSize}px 'Prompt', sans-serif`;
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'bottom';
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
+          ctx.shadowBlur = 6;
+          ctx.fillText(CONFIG.WATERMARK.text, width - padding, height - padding);
+
+          if (CONFIG.WATERMARK.subText) {
+            const subSize = Math.round(fontSize * 0.55);
+            ctx.font = `300 ${subSize}px 'Prompt', sans-serif`;
+            ctx.fillStyle = 'rgba(212, 175, 55, 0.95)';
+            ctx.fillText(CONFIG.WATERMARK.subText, width - padding, height - padding - fontSize - 4);
+          }
+          ctx.restore();
+
+          const dataUrl = canvas.toDataURL('image/jpeg', CONFIG.WATERMARK.quality);
+          const base64Only = dataUrl.split(',')[1];
+          resolve(base64Only);
+        };
+        img.onerror = (e) => {
+          URL.revokeObjectURL(objectUrl);
+          reject(e);
+        };
+        img.src = objectUrl;
+      });
+    }
+
+    async function clearPublishedGallery() {
+      if (!confirm('ยืนยันการล้างรูปทั้งหมดบนหน้าเว็บลูกค้า? (ไฟล์ในคอมและใน Google Drive ยังอยู่ครบ)')) return;
+      try {
+        await fetch(CONFIG.SHEET_WEB_APP_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'clear' })
+        });
+        alert('ล้างรูปบนหน้าเว็บลูกค้าเรียบร้อยแล้ว');
+      } catch (err) {
+        alert('ล้างข้อมูลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+      }
+    }
+  </script>
+</body>
+</html>
